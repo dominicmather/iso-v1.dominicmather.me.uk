@@ -1,0 +1,652 @@
+/* Page-level styles. Imported by src/main.ts, and Vite bundles it for us. */
+
+/* Remove the default browser margin and make the page exactly one screen,
+   with no scrollbars: a game should never scroll. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+
+  /* Same colour as the 3D scene's background (see main.ts), so there is no
+     flash of a different colour while the page loads. */
+  background: var(--page-background);
+}
+
+/* Colours that change with the theme. main.ts sets data-theme on <html>:
+   "night" (the default) or "day". Everything below reads these variables. */
+:root {
+  --page-background: #05070d;
+  --button-line: #00e5ff;
+  --button-fill: rgba(5, 7, 13, 0.55);
+  --button-pressed: rgba(0, 229, 255, 0.35);
+  /* The four pad buttons, in classic console colours. */
+  --pad-y: #ffd21f;
+  --pad-a: #ff4d5e;
+  --pad-x: #3d8bff;
+  --pad-b: #39d96b;
+  --hud-text: #e8fbff;
+  --hud-track: rgba(232, 251, 255, 0.25);
+  --hud-accent: #ffd21f;
+}
+
+:root[data-theme='day'] {
+  --page-background: #bfe8ff;
+  --button-line: #23406b;
+  --button-fill: rgba(255, 255, 255, 0.6);
+  --button-pressed: rgba(35, 64, 107, 0.3);
+  --pad-y: #e0a000;
+  --pad-a: #d93040;
+  --pad-x: #1f6fe0;
+  --pad-b: #1f9d4a;
+  --hud-text: #23406b;
+  --hud-track: rgba(35, 64, 107, 0.2);
+  --hud-accent: #ff8a00;
+}
+
+/* The container fills the whole window. */
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+/* A <canvas> is "inline" by default, which leaves a few pixels of gap
+   underneath it. Making it a block removes that gap. */
+canvas {
+  display: block;
+}
+
+/* --- The bit counter (see src/hud.ts) ---------------------------------------- */
+
+:root {
+  /* One size for every round control: the level circle, Select and the eight
+     pad buttons. A little bigger than before (60px), but never so big that two
+     3 x 3 pads stop fitting side by side on a narrow phone. Across the screen
+     we need: 6 circles, the two side margins (--edge, which itself depends on
+     the circle: 0.39 circle + 1px each), 16px of gaps inside the pads and 8px
+     between them. 6c + 2(0.39c + 1) + 24 = 6.78c + 26, hence the sum below. */
+  --circle: min(60px, calc((100vw - 26px) / 6.78));
+  /* The margin from the screen edge for every control, on all four sides of the
+     top row and the left and right of the pads, so everything stays aligned and
+     symmetric. It is just big enough for the outermost compass chevron (which
+     orbits the day / night button and reaches 0.89 of a circle from its centre)
+     to stay on screen: edge + half a circle >= 0.89 circle. Never less than 14px. */
+  --edge: max(14px, calc(var(--circle) * 0.39 + 1px));
+  /* The level circle's grey disc is exactly one --circle; the yellow ring
+     fills round the OUTSIDE of it, so its box is bigger by the ring's width.
+     The disc is 78% of the box (see .hud-disc), hence the division. */
+  --hud-box: calc(var(--circle) / 0.78);
+}
+
+.hud {
+  position: fixed;
+  /* The level circle's centre is level with the day / night button's centre:
+     that button's top is --edge, its centre --edge + half a circle. */
+  top: calc(var(--edge) - (var(--hud-box) - var(--circle)) / 2 + env(safe-area-inset-top));
+  /* The grey disc (not the bigger box with its ring) lines up with the left
+     button of the walking pad below: both centres sit --edge + half a circle
+     from the edge. The box is wider than the disc by --hud-box - --circle,
+     so move it out by half of that. */
+  left: calc(var(--edge) - (var(--hud-box) - var(--circle)) / 2 + env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--hud-text);
+  font: bold 22px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The level circle: the SVG ring fills the box; the disc is centred inside it
+   and holds the level number (big) with the bits under it (small). */
+.hud-ring {
+  position: relative;
+  width: var(--hud-box);
+  height: var(--hud-box);
+}
+
+.hud-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg); /* start the ring at the top and run clockwise */
+}
+
+.hud-ring-track,
+.hud-ring-fill {
+  fill: none;
+  stroke-width: 5;
+}
+
+.hud-ring-track {
+  stroke: var(--hud-track);
+}
+
+.hud-ring-fill {
+  stroke: var(--hud-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s ease-out;
+}
+
+.hud-disc {
+  position: absolute;
+  inset: 11%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--button-line);
+  border-radius: 50%;
+  background: var(--button-fill);
+}
+
+.hud-level {
+  font-size: calc(var(--circle) * 0.34);
+  line-height: 1;
+}
+
+/* The purse: smaller than the level number, and below it. */
+.hud-purse {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  margin-top: 2px;
+  font-size: calc(var(--circle) * 0.2);
+  line-height: 1;
+}
+
+.hud-icon {
+  color: var(--hud-accent);
+  font-size: calc(var(--circle) * 0.16);
+}
+
+/* A short, gentle swell when bits are gained or a level is reached. */
+.hud-fx-gain {
+  animation: hud-swell 0.4s ease-out;
+}
+
+.hud-fx-level {
+  animation: hud-swell 0.7s ease-out;
+}
+
+/* A setback: a soft dip in brightness. No red, no shaking. */
+.hud-fx-loss {
+  animation: hud-dim 0.6s ease-out;
+}
+
+@keyframes hud-swell {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes hud-dim {
+  0% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-fx-gain,
+  .hud-fx-level,
+  .hud-fx-loss {
+    animation: none;
+  }
+
+  .hud-ring-fill {
+    transition: none;
+  }
+}
+
+/* --- On-screen A / B buttons (see src/input/touchButtons.ts) -------------- */
+
+/* Hidden by default, so mouse-and-keyboard devices never see them. */
+.touch-pad,
+.touch-dpad {
+  display: none;
+}
+
+/* The theme switch (Select): a round button, top right, on EVERY device (a
+   mouse can click it; the Shift key does the same). It sits outside the touch
+   media query below so computers get it too. */
+.touch-select {
+  position: fixed;
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  /* Same edge margin as the A button column, so the two share a centre line. */
+  right: calc(var(--edge) + env(safe-area-inset-right));
+  width: var(--circle);
+  height: var(--circle);
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--button-line);
+  background: var(--button-fill);
+  color: var(--button-line);
+  font: bold 26px system-ui, sans-serif;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 5;
+}
+
+.touch-select:active {
+  background: var(--button-pressed);
+}
+
+/* Inside Select, round the half-and-half icon, yellow marks show the clock
+   modes (level 5 and up): curved arrows left and right = follow the day and
+   night, straight arrows above and below = oppose it. See makeModeMarks. */
+.mode-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--hud-accent);
+  pointer-events: none;
+}
+
+.mode-follow,
+.mode-oppose {
+  display: none;
+}
+
+html[data-mode='follow'] .mode-follow,
+html[data-mode='oppose'] .mode-oppose {
+  display: inline;
+}
+
+/* `pointer: coarse` matches devices where the main pointer is a finger. */
+@media (pointer: coarse) {
+  /* Two 3 x 3 pads must fit side by side with a gap, on any phone width
+     (the sum is in --circle above). */
+  :root {
+    --pad-size: var(--circle);
+  }
+
+  .touch-pad {
+    /* The same plus shape as the walking pad: X top, B left, A right, Y bottom. */
+    display: grid;
+    grid-template-columns: repeat(3, var(--pad-size));
+    grid-template-rows: repeat(3, var(--pad-size));
+    gap: 4px;
+    position: fixed;
+
+    /* Keep clear of the rounded corners and home bar on modern phones.
+       env(safe-area-inset-*) is the notch/home-bar size, 0 where there is none. */
+    right: calc(var(--edge) + env(safe-area-inset-right));
+    bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .touch-button {
+    width: var(--pad-size);
+    height: var(--pad-size);
+    border-radius: 50%;
+    border: 2px solid var(--button-line);
+    background: var(--button-fill);
+    color: var(--button-line);
+    font: bold 24px system-ui, sans-serif;
+
+    /* Stop the browser selecting text or zooming on a double tap. */
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Visible feedback while a finger is down. */
+  .touch-button:active {
+    background: var(--button-pressed);
+  }
+
+  /* The walking pad: a plus shape on the left, laid out on a 3 x 3 grid. */
+  .touch-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, var(--pad-size));
+    grid-template-rows: repeat(3, var(--pad-size));
+    gap: 4px;
+    position: fixed;
+    left: calc(var(--edge) + env(safe-area-inset-left));
+    bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .touch-dir {
+    width: var(--pad-size);
+    height: var(--pad-size);
+    font-size: 20px;
+  }
+
+  .touch-dir-up {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .touch-dir-left {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .touch-dir-right {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .touch-dir-down {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  /* The four pad buttons sit on the same 3 x 3 grid as the walking pad, in
+     the classic console arrangement: Y top, X left, A right, B bottom. Each
+     has its own colour (--pad-colour) for its outline and letter. */
+  .touch-button-y {
+    grid-column: 2;
+    grid-row: 1;
+    --pad-colour: var(--pad-y);
+  }
+
+  .touch-button-x {
+    grid-column: 1;
+    grid-row: 2;
+    --pad-colour: var(--pad-x);
+  }
+
+  .touch-button-a {
+    grid-column: 3;
+    grid-row: 2;
+    --pad-colour: var(--pad-a);
+  }
+
+  .touch-button-b {
+    grid-column: 2;
+    grid-row: 3;
+    --pad-colour: var(--pad-b);
+  }
+
+  /* The curved arrow on A and B fills the button and runs round its inside
+     edge, behind nothing and in front of nothing: the letter stays centred in
+     the middle and the arrow hugs the sides. */
+  .touch-button-a,
+  .touch-button-b {
+    position: relative;
+  }
+
+  .turn-arrow {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .turn-arrow-anticlockwise {
+    transform: scaleX(-1);
+  }
+
+  .touch-button-x,
+  .touch-button-y,
+  .touch-button-a,
+  .touch-button-b {
+    border-color: var(--pad-colour);
+    color: var(--pad-colour);
+  }
+
+  .touch-button-x:active,
+  .touch-button-y:active,
+  .touch-button-a:active,
+  .touch-button-b:active {
+    background: color-mix(in srgb, var(--pad-colour) 35%, transparent);
+  }
+}
+
+/* --- M9: the customise panel (src/customiseUi.ts) ---- */
+
+.cust {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(100vw, 520px);
+  max-height: 44vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--button-fill);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 8;
+}
+
+.cust[hidden] {
+  display: none;
+}
+
+.cust-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.cust-part {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 2px solid var(--button-line);
+  background: transparent;
+  color: var(--button-line);
+  font: bold 14px system-ui, sans-serif;
+}
+
+.cust-part[aria-pressed='true'] {
+  background: var(--button-pressed);
+  border-color: var(--hud-accent);
+}
+
+.cust-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--button-line);
+}
+
+.cust-swatch {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--button-line);
+  color: var(--button-line);
+  background: var(--button-fill);
+  font: bold 20px system-ui, sans-serif;
+  padding: 0;
+  touch-action: manipulation;
+}
+
+.cust-swatch.is-current {
+  outline: 3px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.cust-swatch.is-faded {
+  opacity: 0.4;
+}
+
+.cust-shape svg {
+  width: 28px;
+  height: 28px;
+}
+
+.cust-cost {
+  position: absolute;
+  bottom: -6px;
+  right: -8px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #10202b;
+  color: var(--hud-accent);
+  font: bold 11px system-ui, sans-serif;
+  line-height: 16px;
+}
+
+.cust-done {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--pad-b);
+  background: transparent;
+  color: var(--pad-b);
+  font: bold 28px system-ui, sans-serif;
+}
+
+.cust-pop {
+  animation: cust-pop 0.3s ease-out;
+}
+
+.cust-shake {
+  animation: cust-shake 0.3s ease-in-out;
+}
+
+@keyframes cust-pop {
+  50% {
+    transform: scale(1.25);
+  }
+}
+
+@keyframes cust-shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cust-pop,
+  .cust-shake {
+    animation: none;
+  }
+}
+
+/* --- M10: the sound button (src/audio/soundButton.ts) --------------------- */
+
+.sound-button {
+  position: fixed;
+  /* Top row, level with the day / night button and the level circle, and in the
+     same column as the X button: the right pad is three circles with 4px gaps,
+     --edge from the edge, and X is its left column, so X's right edge is two
+     circles and two gaps in from the pad's right edge. */
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  right: calc(var(--edge) + 2 * var(--circle) + 8px + env(safe-area-inset-right));
+  width: var(--circle);
+  height: var(--circle);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--button-line);
+  background: var(--button-fill);
+  color: var(--button-line);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 5;
+}
+
+.sound-button:active {
+  background: var(--button-pressed);
+}
+
+.sound-button svg {
+  width: 55%;
+  height: 55%;
+}
+
+/* Muted: the wave lines fade and a slash is drawn across. */
+.sound-button.is-muted svg {
+  opacity: 0.55;
+}
+
+.sound-button.is-muted::after {
+  content: '';
+  position: absolute;
+  width: 62%;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+/* --- Controls that unlock with levels (updateControls in main.ts; levels in features.ts) --- */
+/* `visibility: hidden` keeps its place in the pad grid, so nothing shifts. */
+.touch-button.is-hidden {
+  visibility: hidden;
+}
+
+/* A blink: filled with its colour while "lit", plain while not. */
+.touch-button-x.is-lit {
+  background: color-mix(in srgb, var(--pad-colour) 45%, transparent);
+  box-shadow: 0 0 14px var(--pad-colour);
+}
+
+/* --- The compass chevrons round the top right button (src/compass.ts) ------- */
+/* Red = world north, blue = the way he faces, green = the machine (level 8+).
+   The box is exactly one round control, in the spot Select (touch) or the
+   sound button (computer) occupies; the chevrons orbit outside it. */
+.compass {
+  position: fixed;
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  right: calc(var(--edge) + env(safe-area-inset-right));
+  width: var(--circle);
+  height: var(--circle);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.compass svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.compass-chevron-casing {
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 7.3;
+}
+
+.compass-chevron-line {
+  stroke-width: 2.9;
+}
+
+.compass-north .compass-chevron-line {
+  stroke: var(--pad-a);
+}
+
+.compass-facing .compass-chevron-line {
+  stroke: var(--pad-x);
+}
+
+.compass-machine .compass-chevron-line {
+  stroke: var(--pad-b);
+}
